@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Modal, Button, Alert, Spinner } from 'react-bootstrap'
+import { Dialog, DialogContent, DialogActions, Button, Alert, Typography } from '@mui/material'
 import { apiJson } from '../api.js'
+import DialogHeader from './DialogHeader.jsx'
 
 /** Confirms deactivating or reactivating a staff member. */
 function StaffStatusModal({ staff, onClose, onSaved }) {
@@ -24,30 +25,30 @@ function StaffStatusModal({ staff, onClose, onSaved }) {
     }
 
     const name = `${staff.first_name} ${staff.last_name}`;
+    // Can't be dismissed while saving
+    const close = saving ? undefined : onClose;
 
     return (
-        <Modal show onHide={onClose} centered backdrop={saving ? 'static' : true}>
-            <Modal.Header closeButton={!saving}>
-                <Modal.Title>{deactivating ? `Deactivate ${name}?` : `Reactivate ${name}?`}</Modal.Title>
-            </Modal.Header>
-            <Modal.Body>
-                {error && <Alert variant="danger">{error}</Alert>}
-                {deactivating ? (
-                    <p className="mb-0">
-                        They'll be signed out straight away and won't be able to sign in or be given new shifts.
-                        Their past shifts and history are kept, and you can reactivate them at any time.
-                    </p>
-                ) : (
-                    <p className="mb-0">They'll be able to sign in again with their existing password.</p>
-                )}
-            </Modal.Body>
-            <Modal.Footer>
-                <Button variant="outline-secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-                <Button variant={deactivating ? 'danger' : 'primary'} onClick={confirm} disabled={saving}>
-                    {saving ? <Spinner size="sm" /> : deactivating ? 'Deactivate' : 'Reactivate'}
+        <Dialog open onClose={close} fullWidth maxWidth="xs">
+            <DialogHeader onClose={close}>
+                {deactivating ? `Deactivate ${name}?` : `Reactivate ${name}?`}
+            </DialogHeader>
+            <DialogContent>
+                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                <Typography>
+                    {deactivating
+                        ? "They'll be signed out straight away and won't be able to sign in or be given new shifts. " +
+                          'Their past shifts and history are kept, and you can reactivate them at any time.'
+                        : "They'll be able to sign in again with their existing password."}
+                </Typography>
+            </DialogContent>
+            <DialogActions sx={{ px: 3, pb: 2 }}>
+                <Button variant="outlined" color="inherit" onClick={onClose} disabled={saving}>Cancel</Button>
+                <Button variant="contained" color={deactivating ? 'error' : 'primary'} onClick={confirm} loading={saving}>
+                    {deactivating ? 'Deactivate' : 'Reactivate'}
                 </Button>
-            </Modal.Footer>
-        </Modal>
+            </DialogActions>
+        </Dialog>
     )
 }
 

@@ -1,8 +1,13 @@
+import { Typography } from '@mui/material'
+import MyAvailability from '../components/MyAvailability.jsx'
+
 function Home() {
   return (
     <>
-      <h1>Weekly Rota</h1>
-      <p className="text-body-secondary">Published shifts for this week will appear here.</p>
+      <Typography variant="h4" component="h1" gutterBottom>Weekly Rota</Typography>
+      <Typography color="text.secondary">Published shifts for this week will appear here.</Typography>
+
+      <MyAvailability />
     </>
   )
 }

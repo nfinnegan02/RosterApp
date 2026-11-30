@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Modal, Form, Button, Alert, Spinner } from 'react-bootstrap'
+import { Dialog, DialogContent, DialogActions, Button, Alert } from '@mui/material'
 import { apiJson } from '../api.js'
+import DialogHeader from './DialogHeader.jsx'
 import RolePicker from './RolePicker.jsx'
 
 /** Change which job roles a staff member can work. Render with a `key` so it resets per person. */
@@ -22,24 +23,22 @@ function EditRolesModal({ staff, onClose, onSaved, roleOptions }) {
         }
     }
 
+    // Can't be dismissed while saving
+    const close = saving ? undefined : onClose;
+
     return (
-        <Modal show onHide={onClose} centered backdrop={saving ? 'static' : true}>
-            <Form onSubmit={handleSubmit} noValidate>
-                <Modal.Header closeButton={!saving}>
-                    <Modal.Title>Roles for {staff.first_name} {staff.last_name}</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    {error && <Alert variant="danger">{error}</Alert>}
-                    <RolePicker idPrefix="edit-role" roleOptions={roleOptions} value={selection} onChange={setSelection} />
-                </Modal.Body>
-                <Modal.Footer>
-                    <Button variant="outline-secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-                    <Button type="submit" disabled={saving}>
-                        {saving ? <Spinner size="sm" /> : 'Save roles'}
-                    </Button>
-                </Modal.Footer>
-            </Form>
-        </Modal>
+        <Dialog open onClose={close} fullWidth maxWidth="sm"
+                slotProps={{ paper: { component: 'form', onSubmit: handleSubmit, noValidate: true } }}>
+            <DialogHeader onClose={close}>Roles for {staff.first_name} {staff.last_name}</DialogHeader>
+            <DialogContent>
+                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                <RolePicker idPrefix="edit-role" roleOptions={roleOptions} value={selection} onChange={setSelection} />
+            </DialogContent>
+            <DialogActions sx={{ px: 3, pb: 2 }}>
+                <Button variant="outlined" color="inherit" onClick={onClose} disabled={saving}>Cancel</Button>
+                <Button type="submit" variant="contained" loading={saving}>Save roles</Button>
+            </DialogActions>
+        </Dialog>
     )
 }
 

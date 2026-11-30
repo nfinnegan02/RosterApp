@@ -1,4 +1,6 @@
-import { Form } from 'react-bootstrap'
+import {
+    FormControl, FormLabel, FormControlLabel, FormHelperText, Checkbox, Grid, TextField, MenuItem,
+} from '@mui/material'
 
 /**
  * Checkboxes for job roles, plus a "primary" choice once 2+ are ticked.
@@ -16,41 +18,48 @@ function RolePicker({ value, onChange, roleOptions, idPrefix = 'role' }) {
     }
 
     return (
-        <fieldset>
-            <legend className="form-label fs-6 mb-2">Job roles</legend>
-            <div className="row row-cols-1 row-cols-sm-2 g-2">
+        <FormControl component="fieldset" fullWidth>
+            <FormLabel component="legend">Job roles</FormLabel>
+            <Grid container columnSpacing={2}>
                 {roleOptions.map(option => (
-                    <div className="col" key={option.value}>
-                        <Form.Check
-                            type="checkbox"
-                            id={`${idPrefix}-${option.value}`}
+                    <Grid key={option.value} size={{ xs: 12, sm: 6 }}>
+                        <FormControlLabel
                             label={option.label}
-                            checked={roles.includes(option.value)}
-                            onChange={() => toggle(option.value)}
+                            control={
+                                <Checkbox
+                                    id={`${idPrefix}-${option.value}`}
+                                    checked={roles.includes(option.value)}
+                                    onChange={() => toggle(option.value)}
+                                />
+                            }
                         />
-                    </div>
+                    </Grid>
                 ))}
-            </div>
+            </Grid>
 
             {roles.length > 1 && (
-                <Form.Group className="mt-3" controlId={`${idPrefix}-primary`}>
-                    <Form.Label>Primary role</Form.Label>
-                    <Form.Select
-                        value={primary_role ?? ''}
-                        onChange={e => onChange({ roles, primary_role: e.target.value })}
-                    >
-                        {roles.map(role => (
-                            <option key={role} value={role}>
-                                {roleOptions.find(o => o.value === role)?.label ?? role}
-                            </option>
-                        ))}
-                    </Form.Select>
-                </Form.Group>
+                <TextField
+                    select
+                    fullWidth
+                    id={`${idPrefix}-primary`}
+                    label="Primary role"
+                    sx={{ mt: 2 }}
+                    value={primary_role ?? ''}
+                    onChange={e => onChange({ roles, primary_role: e.target.value })}
+                >
+                    {roles.map(role => (
+                        <MenuItem key={role} value={role}>
+                            {roleOptions.find(o => o.value === role)?.label ?? role}
+                        </MenuItem>
+                    ))}
+                </TextField>
             )}
             {roles.length === 0 && (
-                <Form.Text>No roles selected: they can't be assigned to shifts until they have one.</Form.Text>
+                <FormHelperText sx={{ mx: 0 }}>
+                    No roles selected: they can't be assigned to shifts until they have one.
+                </FormHelperText>
             )}
-        </fieldset>
+        </FormControl>
     )
 }
 

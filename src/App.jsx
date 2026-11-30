@@ -1,6 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router'
-import Container from 'react-bootstrap/Container'
-import Spinner from 'react-bootstrap/Spinner'
+import { Box, CircularProgress, Container } from '@mui/material'
 import AppNavbar from './components/AppNavbar.jsx'
 import LoginModal from './components/LoginModal.jsx'
 import ChangePasswordModal from './components/ChangePasswordModal.jsx'
@@ -12,7 +11,13 @@ import { useAuth } from './auth/AuthContext.jsx'
 function App() {
   const { user, loading } = useAuth();
 
-  if (loading) return <div className="vh-100 d-flex justify-content-center align-items-center"><Spinner /></div>;
+  if (loading) {
+    return (
+      <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
   if (!user) return <LoginModal />;
   // Pages don't mount (so fetch nothing) until a temporary password is replaced
   if (user.must_change_password) return <ChangePasswordModal />;
@@ -22,7 +27,7 @@ function App() {
   return (
     <>
       <AppNavbar />
-      <Container as="main" className="py-4">
+      <Container component="main" sx={{ py: 4 }}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/roster" element={isManager ? <RosterManagement /> : <Navigate to="/" replace />} />

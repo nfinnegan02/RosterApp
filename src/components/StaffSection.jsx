@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Table, Button, Alert, Spinner, Badge } from 'react-bootstrap'
+import {
+    Box, Button, Alert, CircularProgress, Chip, Typography, Paper,
+    TableContainer, Table, TableHead, TableBody, TableRow, TableCell,
+} from '@mui/material'
+import { visuallyHidden } from '@mui/utils'
 import { apiJson } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import AddStaffModal from './AddStaffModal.jsx'
@@ -52,75 +56,83 @@ function StaffSection() {
     }
 
     return (
-        <section aria-labelledby="staff-heading" className="mt-4">
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                <h2 id="staff-heading" className="h4 mb-0">Staff</h2>
-                <Button onClick={() => setShowAdd(true)} disabled={loading || !!loadError}>Add staff member</Button>
-            </div>
+        <Box component="section" aria-labelledby="staff-heading" sx={{ mt: 4 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 2 }}>
+                <Typography id="staff-heading" variant="h5" component="h2">Staff</Typography>
+                <Button variant="contained" onClick={() => setShowAdd(true)} disabled={loading || !!loadError}>
+                    Add staff member
+                </Button>
+            </Box>
 
-            {notice && <Alert variant="success" dismissible onClose={() => setNotice('')}>{notice}</Alert>}
+            {notice && <Alert severity="success" onClose={() => setNotice('')} sx={{ mb: 2 }}>{notice}</Alert>}
 
             {loading ? (
-                <div className="py-4 text-center"><Spinner /></div>
+                <Box sx={{ py: 4, textAlign: 'center' }}><CircularProgress /></Box>
             ) : loadError ? (
-                <Alert variant="danger">
-                    Couldn't load staff: {loadError}{' '}
-                    <Alert.Link as="button" className="btn btn-link p-0 align-baseline" onClick={retry}>
-                        Try again
-                    </Alert.Link>
+                <Alert severity="error" action={<Button color="inherit" size="small" onClick={retry}>Try again</Button>}>
+                    Couldn't load staff: {loadError}
                 </Alert>
             ) : staff.length === 0 ? (
-                <p className="text-body-secondary">No staff yet. Add your first staff member to get started.</p>
+                <Typography color="text.secondary">No staff yet. Add your first staff member to get started.</Typography>
             ) : (
-                <Table responsive hover className="align-middle">
-                    <thead>
-                        <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Roles</th>
-                            <th scope="col">Status</th>
-                            <th scope="col"><span className="visually-hidden">Actions</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {staff.map(s => {
-                            const isMe = s.staff_id === user.staff_id;
-                            return (
-                                <tr key={s.staff_id} className={s.is_active ? undefined : 'text-body-secondary'}>
-                                    <td>
-                                        {s.first_name} {s.last_name}
-                                        {s.access_level === 'manager' && <Badge bg="secondary" className="ms-2">Manager</Badge>}
-                                        {isMe && <span className="ms-2 small text-body-secondary">(you)</span>}
-                                    </td>
-                                    <td>{s.email}</td>
-                                    <td><RoleBadges roles={s.roles} primaryRole={s.primary_role} roleOptions={roleOptions} /></td>
-                                    <td>
-                                        {s.is_active
-                                            ? <Badge bg="success">Active</Badge>
-                                            : <Badge bg="secondary">Inactive</Badge>}
-                                        {s.is_active && s.must_change_password && (
-                                            <div className="small text-body-secondary">Hasn't signed in yet</div>
-                                        )}
-                                    </td>
-                                    <td className="text-end text-nowrap">
-                                        <Button size="sm" variant="outline-primary" className="me-2"
-                                                onClick={() => setEditingRoles(s)}
-                                                aria-label={`Edit roles for ${s.first_name} ${s.last_name}`}>
-                                            Edit roles
-                                        </Button>
-                                        {!isMe && (
-                                            <Button size="sm" variant={s.is_active ? 'outline-danger' : 'outline-success'}
-                                                    onClick={() => setChangingStatus(s)}
-                                                    aria-label={`${s.is_active ? 'Deactivate' : 'Reactivate'} ${s.first_name} ${s.last_name}`}>
-                                                {s.is_active ? 'Deactivate' : 'Reactivate'}
+                <TableContainer component={Paper} variant="outlined">
+                    <Table>
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>Name</TableCell>
+                                <TableCell>Email</TableCell>
+                                <TableCell>Roles</TableCell>
+                                <TableCell>Status</TableCell>
+                                <TableCell><Box component="span" sx={visuallyHidden}>Actions</Box></TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {staff.map(s => {
+                                const isMe = s.staff_id === user.staff_id;
+                                return (
+                                    <TableRow key={s.staff_id} hover
+                                              sx={s.is_active ? undefined : { '& td': { color: 'text.secondary' } }}>
+                                        <TableCell>
+                                            {s.first_name} {s.last_name}
+                                            {s.access_level === 'manager' && <Chip size="small" label="Manager" sx={{ ml: 1 }} />}
+                                            {isMe && (
+                                                <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
+                                                    (you)
+                                                </Typography>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>{s.email}</TableCell>
+                                        <TableCell><RoleBadges roles={s.roles} primaryRole={s.primary_role} roleOptions={roleOptions} /></TableCell>
+                                        <TableCell>
+                                            {s.is_active
+                                                ? <Chip size="small" color="success" label="Active" />
+                                                : <Chip size="small" label="Inactive" />}
+                                            {s.is_active && s.must_change_password && (
+                                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                                    Hasn't signed in yet
+                                                </Typography>
+                                            )}
+                                        </TableCell>
+                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                                            <Button size="small" variant="outlined" sx={{ mr: 1 }}
+                                                    onClick={() => setEditingRoles(s)}
+                                                    aria-label={`Edit roles for ${s.first_name} ${s.last_name}`}>
+                                                Edit roles
                                             </Button>
-                                        )}
-                                    </td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </Table>
+                                            {!isMe && (
+                                                <Button size="small" variant="outlined" color={s.is_active ? 'error' : 'success'}
+                                                        onClick={() => setChangingStatus(s)}
+                                                        aria-label={`${s.is_active ? 'Deactivate' : 'Reactivate'} ${s.first_name} ${s.last_name}`}>
+                                                    {s.is_active ? 'Deactivate' : 'Reactivate'}
+                                                </Button>
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
             )}
 
             <AddStaffModal
@@ -159,7 +171,7 @@ function StaffSection() {
                     }}
                 />
             )}
-        </section>
+        </Box>
     )
 }
 

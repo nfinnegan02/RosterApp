@@ -1,6 +1,9 @@
 import { useState } from 'react'
-import { Modal, Form, Button, Alert, Spinner, InputGroup } from 'react-bootstrap'
+import {
+    Dialog, DialogContent, DialogActions, TextField, MenuItem, Button, Alert, Grid, InputAdornment, Typography,
+} from '@mui/material'
 import { apiJson } from '../api.js'
+import DialogHeader from './DialogHeader.jsx'
 import RolePicker from './RolePicker.jsx'
 
 const EMPTY_FORM = { first_name: '', last_name: '', email: '', access_level: 'staff', roles: [], primary_role: null };
@@ -53,82 +56,93 @@ function AddStaffModal({ show, onClose, onCreated, roleOptions }) {
         setCopied(true);
     }
 
+    // Can't be dismissed while submitting
+    const close = submitting ? undefined : handleClose;
+
     return (
-        <Modal show={show} onHide={handleClose} centered backdrop={submitting ? 'static' : true}>
+        <Dialog open={show} onClose={close} fullWidth maxWidth="sm"
+                slotProps={{
+                    // The form view is a <form>; the "created" view is a plain dialog
+                    paper: created ? {} : { component: 'form', onSubmit: handleSubmit, noValidate: true },
+                }}>
             {created ? (
                 <>
-                    <Modal.Header closeButton>
-                        <Modal.Title>Staff member added</Modal.Title>
-                    </Modal.Header>
-                    <Modal.Body>
-                        <p>
+                    <DialogHeader onClose={handleClose}>Staff member added</DialogHeader>
+                    <DialogContent>
+                        <Typography sx={{ mb: 2 }}>
                             <strong>{created.staff.first_name} {created.staff.last_name}</strong> can now sign in
                             as <strong>{created.staff.email}</strong> with this temporary password:
-                        </p>
-                        <InputGroup className="mb-2">
-                            <Form.Control readOnly value={created.temporaryPassword}
-                                          className="font-monospace" aria-label="Temporary password" />
-                            <Button variant="outline-secondary" onClick={copyPassword}>
-                                {copied ? 'Copied' : 'Copy'}
-                            </Button>
-                        </InputGroup>
-                        <Alert variant="warning" className="mb-0">
+                        </Typography>
+                        <TextField
+                            fullWidth
+                            value={created.temporaryPassword}
+                            slotProps={{
+                                htmlInput: { readOnly: true, 'aria-label': 'Temporary password' },
+                                input: {
+                                    sx: { fontFamily: 'monospace' },
+                                    endAdornment: (
+                                        <InputAdornment position="end">
+                                            <Button size="small" onClick={copyPassword}>
+                                                {copied ? 'Copied' : 'Copy'}
+                                            </Button>
+                                        </InputAdornment>
+                                    ),
+                                },
+                            }}
+                        />
+                        <Alert severity="warning" sx={{ mt: 2 }}>
                             This password is only shown once. They will be asked to change it when they first sign in.
                         </Alert>
-                    </Modal.Body>
-                    <Modal.Footer>
-                        <Button onClick={handleClose}>Done</Button>
-                    </Modal.Footer>
+                    </DialogContent>
+                    <DialogActions sx={{ px: 3, pb: 2 }}>
+                        <Button variant="contained" onClick={handleClose}>Done</Button>
+                    </DialogActions>
                 </>
             ) : (
-                <Form onSubmit={handleSubmit} noValidate>
-                    <Modal.Header closeButton={!submitting}>
-                        <Modal.Title>Add staff member</Modal.Title>
-                    </Modal.Header>
-                    <Modal.Body>
-                        {error && <Alert variant="danger">{error}</Alert>}
-                        <div className="row g-3">
-                            <Form.Group className="col-sm-6" controlId="first_name">
-                                <Form.Label>First name</Form.Label>
-                                <Form.Control autoFocus required maxLength={50} autoComplete="off"
-                                              value={form.first_name} onChange={update('first_name')} />
-                            </Form.Group>
-                            <Form.Group className="col-sm-6" controlId="last_name">
-                                <Form.Label>Last name</Form.Label>
-                                <Form.Control required maxLength={50} autoComplete="off"
-                                              value={form.last_name} onChange={update('last_name')} />
-                            </Form.Group>
-                            <Form.Group className="col-12" controlId="email">
-                                <Form.Label>Email</Form.Label>
-                                <Form.Control type="email" required maxLength={255} autoComplete="off"
-                                              value={form.email} onChange={update('email')} />
-                            </Form.Group>
-                            <Form.Group className="col-12" controlId="access_level">
-                                <Form.Label>Access level</Form.Label>
-                                <Form.Select value={form.access_level} onChange={update('access_level')}>
-                                    <option value="staff">Staff: can view the published rota</option>
-                                    <option value="manager">Manager: can edit rosters and add staff</option>
-                                </Form.Select>
-                            </Form.Group>
-                            <div className="col-12">
+                <>
+                    <DialogHeader onClose={close}>Add staff member</DialogHeader>
+                    <DialogContent>
+                        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                        <Grid container spacing={2} sx={{ pt: 1 }}>
+                            <Grid size={{ xs: 12, sm: 6 }}>
+                                <TextField id="first_name" label="First name" autoFocus required fullWidth
+                                           autoComplete="off" slotProps={{ htmlInput: { maxLength: 50 } }}
+                                           value={form.first_name} onChange={update('first_name')} />
+                            </Grid>
+                            <Grid size={{ xs: 12, sm: 6 }}>
+                                <TextField id="last_name" label="Last name" required fullWidth
+                                           autoComplete="off" slotProps={{ htmlInput: { maxLength: 50 } }}
+                                           value={form.last_name} onChange={update('last_name')} />
+                            </Grid>
+                            <Grid size={12}>
+                                <TextField id="email" label="Email" type="email" required fullWidth
+                                           autoComplete="off" slotProps={{ htmlInput: { maxLength: 255 } }}
+                                           value={form.email} onChange={update('email')} />
+                            </Grid>
+                            <Grid size={12}>
+                                <TextField id="access_level" label="Access level" select fullWidth
+                                           value={form.access_level} onChange={update('access_level')}>
+                                    <MenuItem value="staff">Staff: can view the published rota</MenuItem>
+                                    <MenuItem value="manager">Manager: can edit rosters and add staff</MenuItem>
+                                </TextField>
+                            </Grid>
+                            <Grid size={12}>
                                 <RolePicker
                                     idPrefix="add-role"
                                     roleOptions={roleOptions}
                                     value={{ roles: form.roles, primary_role: form.primary_role }}
                                     onChange={selection => setForm({ ...form, ...selection })}
                                 />
-                            </div>
-                        </div>
-                    </Modal.Body>
-                    <Modal.Footer>
-                        <Button variant="outline-secondary" onClick={handleClose} disabled={submitting}>Cancel</Button>
-                        <Button type="submit" disabled={submitting}>
-                            {submitting ? <Spinner size="sm" /> : 'Add staff member'}
-                        </Button>
-                    </Modal.Footer>
-                </Form>
+                            </Grid>
+                        </Grid>
+                    </DialogContent>
+                    <DialogActions sx={{ px: 3, pb: 2 }}>
+                        <Button variant="outlined" color="inherit" onClick={handleClose} disabled={submitting}>Cancel</Button>
+                        <Button type="submit" variant="contained" loading={submitting}>Add staff member</Button>
+                    </DialogActions>
+                </>
             )}
-        </Modal>
+        </Dialog>
     )
 }
 
