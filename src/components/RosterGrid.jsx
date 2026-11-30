@@ -23,9 +23,12 @@ const addButtonSx = {
  * Only displays what it's given, so it can be reused for the published rota.
  * shifts: [{ shift_id, role, staff_id, start_at, end_at }]  (start_at/end_at 'YYYY-MM-DDTHH:MM')
  * Pass onAddShift(staffId, day) and onShiftClick(shift) to make it editable.
+ * showUnfilled: include the "Unfilled" row. highlightStaffId: mark that person's row as "(you)".
  * Overnight shifts show on the day they start.
  */
-function RosterGrid({ weekStart, shifts, staff, roleOptions, onAddShift, onShiftClick }) {
+function RosterGrid({
+    weekStart, shifts, staff, roleOptions, onAddShift, onShiftClick, showUnfilled = true, highlightStaffId = null,
+}) {
     const days = weekDays(weekStart);
     const [today] = useState(() => toIso(new Date()));   // read the clock once, not on every render
     const roleLabel = role => roleOptions.find(o => o.value === role)?.label ?? role;
@@ -43,10 +46,13 @@ function RosterGrid({ weekStart, shifts, staff, roleOptions, onAddShift, onShift
     // Active staff, plus inactive staff who still have shifts this week
     const rostered = new Set(shifts.map(s => s.staff_id));
     const rows = [
-        { staff_id: null, name: 'Unfilled' },
+        ...(showUnfilled ? [{ staff_id: null, name: 'Unfilled' }] : []),
         ...staff
             .filter(s => s.is_active || rostered.has(s.staff_id))
-            .map(s => ({ staff_id: s.staff_id, name: `${s.first_name} ${s.last_name}` })),
+            .map(s => ({
+                staff_id: s.staff_id,
+                name: `${s.first_name} ${s.last_name}${s.staff_id === highlightStaffId ? ' (you)' : ''}`,
+            })),
     ];
 
     return (
@@ -70,8 +76,12 @@ function RosterGrid({ weekStart, shifts, staff, roleOptions, onAddShift, onShift
                 </TableHead>
                 <TableBody>
                     {rows.map(row => (
-                        <TableRow key={row.staff_id ?? UNFILLED}>
-                            <TableCell component="th" scope="row" sx={stickyCol}>{row.name}</TableCell>
+                        <TableRow key={row.staff_id ?? UNFILLED}
+                                  selected={row.staff_id !== null && row.staff_id === highlightStaffId}>
+                            <TableCell component="th" scope="row"
+                                       sx={{ ...stickyCol, fontWeight: row.staff_id === highlightStaffId ? 700 : undefined }}>
+                                {row.name}
+                            </TableCell>
                             {days.map((day, i) => (
                                 <TableCell key={day} sx={{ verticalAlign: 'top' }}>
                                     <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
