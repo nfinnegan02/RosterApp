@@ -21,5 +21,6 @@ export async function apiJson(url, { method = 'GET', body } = {}) {
     if (!response.ok) {
         throw new Error(await errorMessage(response, 'Something went wrong, please try again'));
     }
+    if (response.status === 204) return null;   // e.g. DELETE: success with no body
     return response.json();
 }
