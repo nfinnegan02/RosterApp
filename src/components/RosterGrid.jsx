@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import {
-    Table, TableHead, TableBody, TableRow, TableCell, TableContainer, Paper, Chip, Stack, IconButton,
+    Table, TableHead, TableBody, TableRow, TableCell, TableContainer, Paper, Chip, Stack, IconButton, Typography,
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import { DAY_SHORT, weekDays, dayOf, timeOf, toIso } from '../dates.js'
+import { unavailableOn, availableOn, clashesWithShift, formatTimes } from '../availability.js'
 
 const UNFILLED = 'unfilled';
 const cellKey = (staffId, day) => `${staffId ?? UNFILLED}|${day}`;
@@ -24,10 +25,14 @@ const addButtonSx = {
  * shifts: [{ shift_id, role, staff_id, start_at, end_at }]  (start_at/end_at 'YYYY-MM-DDTHH:MM')
  * Pass onAddShift(staffId, day) and onShiftClick(shift) to make it editable.
  * showUnfilled: include the "Unfilled" row. highlightStaffId: mark that person's row as "(you)".
+ * availability: everyone's entries (with staff_id) to mark when people can't work. Optional.
+ * onRequestClick(staffId, day, entry): when given, days people marked as available (shift requests)
+ * show as dashed "ghost" shifts until a shift covers them; clicking one calls this.
  * Overnight shifts show on the day they start.
  */
 function RosterGrid({
     weekStart, shifts, staff, roleOptions, onAddShift, onShiftClick, showUnfilled = true, highlightStaffId = null,
+    availability = [], onRequestClick,
 }) {
     const days = weekDays(weekStart);
     const [today] = useState(() => toIso(new Date()));   // read the clock once, not on every render
@@ -82,10 +87,44 @@ function RosterGrid({
                                        sx={{ ...stickyCol, fontWeight: row.staff_id === highlightStaffId ? 700 : undefined }}>
                                 {row.name}
                             </TableCell>
-                            {days.map((day, i) => (
-                                <TableCell key={day} sx={{ verticalAlign: 'top' }}>
+                            {days.map((day, i) => {
+                                const away = row.staff_id === null ? [] : unavailableOn(availability, row.staff_id, day, i);
+                                const awayAllDay = away.some(e => !e.start_time);
+                                const cellShifts = byCell.get(cellKey(row.staff_id, day)) ?? [];
+                                // Requests nobody has turned into a shift yet
+                                const requests = row.staff_id === null || !onRequestClick ? [] :
+                                    availableOn(availability, row.staff_id, day, i).filter(entry =>
+                                        !cellShifts.some(s => clashesWithShift(entry, timeOf(s.start_at), timeOf(s.end_at)))
+                                    );
+                                return (
+                                <TableCell key={day}
+                                           sx={{
+                                               verticalAlign: 'top',
+                                               // Hatched background when the person can't work at all that day
+                                               ...(awayAllDay && {
+                                                   backgroundImage: 'repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,0.05) 6px 12px)',
+                                               }),
+                                           }}>
                                     <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
-                                        {(byCell.get(cellKey(row.staff_id, day)) ?? []).map(shift => {
+                                        {away.map(entry => (
+                                            <Typography key={entry.availability_id} variant="caption" color="text.secondary"
+                                                        title={entry.note ?? undefined}>
+                                                Unavailable {entry.start_time ? formatTimes(entry) : 'all day'}
+                                            </Typography>
+                                        ))}
+                                        {requests.map(entry => {
+                                            const when = entry.start_time ? formatTimes(entry) : 'all day';
+                                            return (
+                                                <Chip key={`request-${entry.availability_id}`} size="small"
+                                                      variant="outlined" color="primary"
+                                                      label={`Available ${when}`}
+                                                      title={entry.note ? `Request: ${entry.note}` : 'Shift request: click to accept'}
+                                                      onClick={() => onRequestClick(row.staff_id, day, entry)}
+                                                      aria-label={`Accept shift request from ${row.name}, ${DAY_SHORT[i]} ${Number(day.slice(8))}, ${when}`}
+                                                      sx={{ borderStyle: 'dashed', opacity: 0.75, '&:hover, &:focus-visible': { opacity: 1 } }} />
+                                            );
+                                        })}
+                                        {cellShifts.map(shift => {
                                             const label = `${roleLabel(shift.role)} ${timeOf(shift.start_at)}–${timeOf(shift.end_at)}`;
                                             return (
                                                 <Chip key={shift.shift_id} size="small"
@@ -106,7 +145,8 @@ function RosterGrid({
                                         )}
                                     </Stack>
                                 </TableCell>
-                            ))}
+                                );
+                            })}
                         </TableRow>
                     ))}
                 </TableBody>

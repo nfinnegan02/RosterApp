@@ -1,54 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
     Box, Button, Alert, CircularProgress, Chip, Typography, Paper,
     TableContainer, Table, TableHead, TableBody, TableRow, TableCell,
 } from '@mui/material'
 import { visuallyHidden } from '@mui/utils'
-import { apiJson } from '../api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import AddStaffModal from './AddStaffModal.jsx'
 import EditRolesModal from './EditRolesModal.jsx'
 import StaffStatusModal from './StaffStatusModal.jsx'
 import RoleBadges from './RoleBadges.jsx'
 
-/** Manager view of all staff: add people, edit roles, deactivate/reactivate. */
-function StaffSection() {
+/**
+ * Manager view of all staff: add people, edit roles and hours, deactivate/reactivate.
+ * The staff list is owned by the page (RosterManagement) so the roster sees changes too.
+ */
+function StaffSection({ staff, setStaff, roleOptions, loading, loadError, onRetry }) {
     const { user } = useAuth();
-    const [staff, setStaff] = useState([]);
-    const [roleOptions, setRoleOptions] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState('');
     const [notice, setNotice] = useState('');
 
     const [showAdd, setShowAdd] = useState(false);
     const [editingRoles, setEditingRoles] = useState(null);   // staff member or null
     const [changingStatus, setChangingStatus] = useState(null);
-
-    /** Fetches staff and the role list together; the caller stores the results. */
-    function fetchStaffAndRoles() {
-        return Promise.all([apiJson('/api/staff'), apiJson('/api/roles')]);
-    }
-
-    function showLoaded([staffList, roles]) {
-        setStaff(staffList);
-        setRoleOptions(roles);
-    }
-
-    useEffect(() => {
-        fetchStaffAndRoles()
-            .then(showLoaded)
-            .catch(err => setLoadError(err.message))
-            .finally(() => setLoading(false));
-    }, []);
-
-    function retry() {
-        setLoadError('');
-        setLoading(true);
-        fetchStaffAndRoles()
-            .then(showLoaded)
-            .catch(err => setLoadError(err.message))
-            .finally(() => setLoading(false));
-    }
 
     /** Swap the updated person into the list without refetching everything. */
     function replace(updated) {
@@ -69,7 +41,7 @@ function StaffSection() {
             {loading ? (
                 <Box sx={{ py: 4, textAlign: 'center' }}><CircularProgress /></Box>
             ) : loadError ? (
-                <Alert severity="error" action={<Button color="inherit" size="small" onClick={retry}>Try again</Button>}>
+                <Alert severity="error" action={<Button color="inherit" size="small" onClick={onRetry}>Try again</Button>}>
                     Couldn't load staff: {loadError}
                 </Alert>
             ) : staff.length === 0 ? (
@@ -102,7 +74,13 @@ function StaffSection() {
                                             )}
                                         </TableCell>
                                         <TableCell>{s.email}</TableCell>
-                                        <TableCell><RoleBadges roles={s.roles} primaryRole={s.primary_role} roleOptions={roleOptions} /></TableCell>
+                                        <TableCell>
+                                            <RoleBadges roles={s.roles} primaryRole={s.primary_role} roleOptions={roleOptions} />
+                                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                                                {s.min_rest_hours}h rest between shifts
+                                                {s.max_weekly_hours !== null && ` · max ${s.max_weekly_hours}h a week`}
+                                            </Typography>
+                                        </TableCell>
                                         <TableCell>
                                             {s.is_active
                                                 ? <Chip size="small" color="success" label="Active" />
@@ -116,8 +94,8 @@ function StaffSection() {
                                         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                                             <Button size="small" variant="outlined" sx={{ mr: 1 }}
                                                     onClick={() => setEditingRoles(s)}
-                                                    aria-label={`Edit roles for ${s.first_name} ${s.last_name}`}>
-                                                Edit roles
+                                                    aria-label={`Edit roles and hours for ${s.first_name} ${s.last_name}`}>
+                                                Roles &amp; hours
                                             </Button>
                                             {!isMe && (
                                                 <Button size="small" variant="outlined" color={s.is_active ? 'error' : 'success'}
@@ -154,7 +132,7 @@ function StaffSection() {
                     onSaved={updated => {
                         replace(updated);
                         setEditingRoles(null);
-                        setNotice(`Updated roles for ${updated.first_name} ${updated.last_name}.`);
+                        setNotice(`Updated ${updated.first_name} ${updated.last_name}.`);
                     }}
                 />
             )}

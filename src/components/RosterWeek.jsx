@@ -60,15 +60,15 @@ function PublishDialog({ roster, onClose, onPublished }) {
     )
 }
 
-/** Manager view of one week's draft roster: add, edit and remove shifts, then publish. */
-function RosterWeek() {
+/**
+ * Manager view of one week's draft roster: add, edit and remove shifts, then publish.
+ * staff and roleOptions come from the page, shared with the staff table.
+ */
+function RosterWeek({ staff, roleOptions, staffError }) {
     const [weekStart, setWeekStart] = useState(() => mondayOf());
     // The last answer from the API, tagged with the week it's for:
-    // { week, roster } or { week, error }
+    // { week, roster, availability } or { week, error }
     const [result, setResult] = useState(null);
-    const [staff, setStaff] = useState([]);
-    const [roleOptions, setRoleOptions] = useState([]);
-    const [staffError, setStaffError] = useState('');
     const [notice, setNotice] = useState('');
 
     // Which dialog is open: { shift } to edit, { staffId, day } to add, or null
@@ -76,21 +76,11 @@ function RosterWeek() {
     const [dialogKey, setDialogKey] = useState(0);
     const [showPublish, setShowPublish] = useState(false);
 
-    // Staff and roles: load once
-    useEffect(() => {
-        Promise.all([apiJson('/api/staff'), apiJson('/api/roles')])
-            .then(([staffList, roles]) => {
-                setStaff(staffList);
-                setRoleOptions(roles);
-            })
-            .catch(err => setStaffError(err.message));
-    }, []);
-
-    // Roster: reload whenever the week changes
+    // Roster and everyone's availability: reload whenever the week changes
     useEffect(() => {
         let ignore = false;   // drops the answer for an old week if the arrows are clicked quickly
-        apiJson(`/api/rosters?week=${weekStart}`)
-            .then(roster => { if (!ignore) setResult({ week: weekStart, roster }); })
+        Promise.all([apiJson(`/api/rosters?week=${weekStart}`), apiJson(`/api/availability?week=${weekStart}`)])
+            .then(([roster, availability]) => { if (!ignore) setResult({ week: weekStart, roster, availability }); })
             .catch(err => { if (!ignore) setResult({ week: weekStart, error: err.message }); });
         return () => { ignore = true; };
     }, [weekStart]);
@@ -98,6 +88,7 @@ function RosterWeek() {
     // Still loading until we have an answer for the week on screen
     const loading = result?.week !== weekStart;
     const roster = loading ? null : result.roster;
+    const availability = loading ? [] : (result.availability ?? []);
     const error = staffError || (loading ? '' : result.error);
     const canPublish = roster && roster.shifts.length > 0 &&
         (roster.status === 'draft' || roster.has_unpublished_changes);
@@ -150,7 +141,9 @@ function RosterWeek() {
                     shifts={roster.shifts}
                     staff={staff}
                     roleOptions={roleOptions}
+                    availability={availability}
                     onAddShift={(staffId, day) => openShiftDialog({ staffId, day })}
+                    onRequestClick={(staffId, day, request) => openShiftDialog({ staffId, day, request })}
                     onShiftClick={shift => openShiftDialog({ shift })}
                 />
             )}
@@ -162,8 +155,10 @@ function RosterWeek() {
                     shift={shiftDialog.shift}
                     staffId={shiftDialog.staffId}
                     day={shiftDialog.day}
+                    request={shiftDialog.request}
                     staff={staff}
                     roleOptions={roleOptions}
+                    availability={availability}
                     onClose={() => setShiftDialog(null)}
                     onSaved={saved => {
                         updateShifts(list => [...list.filter(s => s.shift_id !== saved.shift_id), saved]);

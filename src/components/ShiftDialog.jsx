@@ -4,6 +4,7 @@ import {
 } from '@mui/material'
 import { apiJson } from '../api.js'
 import { DAY_SHORT, addDays, dayOf, timeOf, weekDays } from '../dates.js'
+import { unavailableOn, clashesWithShift, formatTimes } from '../availability.js'
 import DialogHeader from './DialogHeader.jsx'
 
 const UNFILLED = '';   // value used in the staff <select> for "no one yet"
@@ -16,7 +17,7 @@ function eligibleStaff(staff, role, currentStaffId) {
 }
 
 /** Starting values for the form, from an existing shift or from the cell that was clicked. */
-function initialForm({ shift, staffId, day, staff, roleOptions }) {
+function initialForm({ shift, staffId, day, staff, roleOptions, request }) {
     if (shift) {
         return {
             day: dayOf(shift.start_at),
@@ -30,8 +31,9 @@ function initialForm({ shift, staffId, day, staff, roleOptions }) {
     const person = staff.find(s => s.staff_id === staffId);
     return {
         day,
-        start: '09:00',
-        end: '17:00',
+        // From a shift request: use the hours they said they're free (all day -> usual 9 to 5)
+        start: request?.start_time ?? '09:00',
+        end: request?.end_time ?? '17:00',
         // Default to the person's main role, or the first role in the list
         role: person?.primary_role ?? person?.roles[0] ?? roleOptions[0]?.value ?? '',
         staff_id: staffId ?? UNFILLED,
@@ -42,9 +44,12 @@ function initialForm({ shift, staffId, day, staff, roleOptions }) {
 /**
  * Add or edit one shift. Render with a `key` so it resets each time it opens.
  * Pass `shift` to edit, or `staffId` (null = unfilled) + `day` to add.
+ * Pass `request` (an "available" entry) too when accepting a shift request.
  */
-function ShiftDialog({ roster, shift, staffId, day, staff, roleOptions, onClose, onSaved, onDeleted }) {
-    const [form, setForm] = useState(() => initialForm({ shift, staffId, day, staff, roleOptions }));
+function ShiftDialog({
+    roster, shift, staffId, day, request, staff, roleOptions, availability = [], onClose, onSaved, onDeleted,
+}) {
+    const [form, setForm] = useState(() => initialForm({ shift, staffId, day, staff, roleOptions, request }));
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
     const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -54,6 +59,13 @@ function ShiftDialog({ roster, shift, staffId, day, staff, roleOptions, onClose,
     const currentStaffId = form.staff_id === UNFILLED ? null : form.staff_id;
     const people = eligibleStaff(staff, form.role, shift?.staff_id ?? null);
     const overnight = form.end <= form.start;
+
+    /** The "unavailable" entries a person has that clash with the shift as currently entered. */
+    const dayIndex = days.indexOf(form.day);
+    const clashesFor = personId =>
+        unavailableOn(availability, personId, form.day, dayIndex).filter(e => clashesWithShift(e, form.start, form.end));
+    const clashes = currentStaffId === null ? [] : clashesFor(currentStaffId);
+    const chosenPerson = staff.find(s => s.staff_id === currentStaffId);
 
     function set(field, value) {
         setForm(f => ({ ...f, [field]: value }));
@@ -122,10 +134,19 @@ function ShiftDialog({ roster, shift, staffId, day, staff, roleOptions, onClose,
     return (
         <Dialog open onClose={close} fullWidth maxWidth="sm"
                 slotProps={{ paper: { component: 'form', onSubmit: handleSubmit, noValidate: true } }}>
-            <DialogHeader onClose={close}>{editing ? 'Edit shift' : 'Add shift'}</DialogHeader>
+            <DialogHeader onClose={close}>
+                {editing ? 'Edit shift' : request ? 'Accept shift request' : 'Add shift'}
+            </DialogHeader>
             <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
                     {error && <Alert severity="error">{error}</Alert>}
+                    {request && (
+                        <Alert severity="info">
+                            {staff.find(s => s.staff_id === staffId)?.first_name} said they're available{' '}
+                            {request.start_time ? formatTimes(request) : 'all day'}
+                            {request.note && ` (${request.note})`}. Check the details, then add the shift.
+                        </Alert>
+                    )}
 
                     <TextField id="shift-day" label="Day" select fullWidth
                                value={form.day} onChange={e => set('day', e.target.value)}>
@@ -161,10 +182,21 @@ function ShiftDialog({ roster, shift, staffId, day, staff, roleOptions, onClose,
                         <MenuItem value={UNFILLED}><em>Unfilled</em></MenuItem>
                         {people.map(s => (
                             <MenuItem key={s.staff_id} value={s.staff_id}>
-                                {s.first_name} {s.last_name}{s.is_active ? '' : ' (inactive)'}
+                                {s.first_name} {s.last_name}
+                                {!s.is_active && ' (inactive)'}
+                                {clashesFor(s.staff_id).length > 0 && ' (unavailable)'}
                             </MenuItem>
                         ))}
                     </TextField>
+
+                    {clashes.length > 0 && (
+                        // A warning, not a block: the manager may have agreed it with them
+                        <Alert severity="warning">
+                            {chosenPerson?.first_name} marked themselves unavailable{' '}
+                            {clashes.map(e => (e.start_time ? formatTimes(e) : 'all day')).join(', ')} on this day
+                            {clashes.some(e => e.note) && ` (${clashes.filter(e => e.note).map(e => e.note).join('; ')})`}.
+                        </Alert>
+                    )}
 
                     <TextField id="shift-notes" label="Notes (optional)" fullWidth multiline rows={2}
                                slotProps={{ htmlInput: { maxLength: 255 } }}
@@ -182,7 +214,7 @@ function ShiftDialog({ roster, shift, staffId, day, staff, roleOptions, onClose,
                 )}
                 <Button variant="outlined" color="inherit" onClick={onClose} disabled={saving}>Cancel</Button>
                 <Button type="submit" variant="contained" loading={saving && !confirmingDelete}>
-                    {editing ? 'Save shift' : 'Add shift'}
+                    {editing ? 'Save shift' : request ? 'Accept and add shift' : 'Add shift'}
                 </Button>
             </DialogActions>
         </Dialog>

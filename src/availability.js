@@ -17,3 +17,35 @@ export function formatTimes(entry) {
 export function todayIso() {
     return new Date().toLocaleDateString('en-CA');
 }
+
+/**
+ * The availability entries that apply to one person on one day of the roster.
+ * A one-off date entry overrides their weekly pattern for that day.
+ * day: 'YYYY-MM-DD'; dayIndex: 0 = Monday ... 6 = Sunday
+ */
+export function entriesForDay(entries, staffId, day, dayIndex) {
+    const mine = entries.filter(e => e.staff_id === staffId);
+    const dated = mine.filter(e => e.specific_date === day);
+    return dated.length > 0 ? dated : mine.filter(e => e.specific_date === null && e.day_of_week === dayIndex);
+}
+
+/** The "unavailable" entries for that person and day. */
+export function unavailableOn(entries, staffId, day, dayIndex) {
+    return entriesForDay(entries, staffId, day, dayIndex).filter(e => !e.is_available);
+}
+
+/** The "available" entries (shift requests) for that person and day. */
+export function availableOn(entries, staffId, day, dayIndex) {
+    return entriesForDay(entries, staffId, day, dayIndex).filter(e => e.is_available);
+}
+
+/**
+ * Does an entry's time window overlap a shift from `start` to `end` ('HH:MM') on that day?
+ * For an unavailable entry that's a clash; for an available one it means the request is covered.
+ * An overnight shift (end <= start) is treated as running to midnight.
+ */
+export function clashesWithShift(entry, start, end) {
+    if (!entry.start_time) return true;                  // the entry covers the whole day
+    const shiftEnd = end <= start ? '24:00' : end;
+    return entry.start_time < shiftEnd && start < entry.end_time;
+}
