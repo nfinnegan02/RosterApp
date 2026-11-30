@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Box, Alert, CircularProgress, Chip, Typography } from '@mui/material'
+import {
+    Box, Alert, CircularProgress, Chip, Typography, Button,
+    Dialog, DialogContent, DialogActions,
+} from '@mui/material'
 import { apiJson } from '../api.js'
+import { formatDate } from '../availability.js'
 import { mondayOf } from '../dates.js'
+import DialogHeader from './DialogHeader.jsx'
 import WeekPicker from './WeekPicker.jsx'
 import RosterGrid from './RosterGrid.jsx'
+import ShiftDialog from './ShiftDialog.jsx'
 
 function StatusChip({ roster }) {
     if (roster.status === 'draft') return <Chip size="small" label="Draft" />;
@@ -11,7 +17,50 @@ function StatusChip({ roster }) {
     return <Chip size="small" color="success" label="Published" />;
 }
 
-/** Manager view of one week's draft roster. Read-only for now. */
+const byStart = (a, b) => a.start_at.localeCompare(b.start_at) || a.role.localeCompare(b.role);
+
+/** Confirms publishing, so staff don't see a half-finished rota by accident. */
+function PublishDialog({ roster, onClose, onPublished }) {
+    const [error, setError] = useState('');
+    const [saving, setSaving] = useState(false);
+    const unfilled = roster.shifts.filter(s => s.staff_id === null).length;
+
+    async function publish() {
+        setError('');
+        setSaving(true);
+        try {
+            onPublished(await apiJson(`/api/rosters/${roster.roster_id}/publish`, { method: 'PUT' }));
+        } catch (err) {
+            setError(err.message);
+            setSaving(false);
+        }
+    }
+
+    const close = saving ? undefined : onClose;
+    return (
+        <Dialog open onClose={close} fullWidth maxWidth="xs">
+            <DialogHeader onClose={close}>Publish week of {formatDate(roster.week_start)}?</DialogHeader>
+            <DialogContent>
+                {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+                <Typography>
+                    All staff will see these {roster.shifts.length} shifts.
+                    {roster.status === 'published' && ' This replaces the version they can see now.'}
+                </Typography>
+                {unfilled > 0 && (
+                    <Alert severity="warning" sx={{ mt: 2 }}>
+                        {unfilled} {unfilled === 1 ? 'shift is' : 'shifts are'} still unfilled.
+                    </Alert>
+                )}
+            </DialogContent>
+            <DialogActions sx={{ px: 3, pb: 2 }}>
+                <Button variant="outlined" color="inherit" onClick={onClose} disabled={saving}>Cancel</Button>
+                <Button variant="contained" onClick={publish} loading={saving}>Publish</Button>
+            </DialogActions>
+        </Dialog>
+    )
+}
+
+/** Manager view of one week's draft roster: add, edit and remove shifts, then publish. */
 function RosterWeek() {
     const [weekStart, setWeekStart] = useState(() => mondayOf());
     // The last answer from the API, tagged with the week it's for:
@@ -20,6 +69,12 @@ function RosterWeek() {
     const [staff, setStaff] = useState([]);
     const [roleOptions, setRoleOptions] = useState([]);
     const [staffError, setStaffError] = useState('');
+    const [notice, setNotice] = useState('');
+
+    // Which dialog is open: { shift } to edit, { staffId, day } to add, or null
+    const [shiftDialog, setShiftDialog] = useState(null);
+    const [dialogKey, setDialogKey] = useState(0);
+    const [showPublish, setShowPublish] = useState(false);
 
     // Staff and roles: load once
     useEffect(() => {
@@ -44,6 +99,30 @@ function RosterWeek() {
     const loading = result?.week !== weekStart;
     const roster = loading ? null : result.roster;
     const error = staffError || (loading ? '' : result.error);
+    const canPublish = roster && roster.shifts.length > 0 &&
+        (roster.status === 'draft' || roster.has_unpublished_changes);
+
+    function changeWeek(week) {
+        setNotice('');
+        setWeekStart(week);
+    }
+
+    function openShiftDialog(target) {
+        setDialogKey(k => k + 1);   // fresh form each time
+        setShiftDialog(target);
+    }
+
+    /** Apply a change to the roster's shift list. Editing a published roster marks it as changed. */
+    function updateShifts(change) {
+        setResult(r => ({
+            ...r,
+            roster: {
+                ...r.roster,
+                shifts: change(r.roster.shifts).sort(byStart),
+                has_unpublished_changes: r.roster.status === 'published',
+            },
+        }));
+    }
 
     return (
         <Box component="section" aria-labelledby="roster-heading" sx={{ mt: 4 }}>
@@ -52,15 +131,62 @@ function RosterWeek() {
                     <Typography id="roster-heading" variant="h5" component="h2">Roster</Typography>
                     {roster && <StatusChip roster={roster} />}
                 </Box>
-                <WeekPicker value={weekStart} onChange={setWeekStart} />
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+                    <WeekPicker value={weekStart} onChange={changeWeek} />
+                    <Button variant="contained" disabled={!canPublish} onClick={() => setShowPublish(true)}>
+                        Publish
+                    </Button>
+                </Box>
             </Box>
 
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+            {notice && <Alert severity="success" onClose={() => setNotice('')} sx={{ mb: 2 }}>{notice}</Alert>}
 
             {loading ? (
                 <Box sx={{ py: 4, textAlign: 'center' }}><CircularProgress /></Box>
             ) : roster && (
-                <RosterGrid weekStart={weekStart} shifts={roster.shifts} staff={staff} roleOptions={roleOptions} />
+                <RosterGrid
+                    weekStart={weekStart}
+                    shifts={roster.shifts}
+                    staff={staff}
+                    roleOptions={roleOptions}
+                    onAddShift={(staffId, day) => openShiftDialog({ staffId, day })}
+                    onShiftClick={shift => openShiftDialog({ shift })}
+                />
+            )}
+
+            {shiftDialog && roster && (
+                <ShiftDialog
+                    key={dialogKey}
+                    roster={roster}
+                    shift={shiftDialog.shift}
+                    staffId={shiftDialog.staffId}
+                    day={shiftDialog.day}
+                    staff={staff}
+                    roleOptions={roleOptions}
+                    onClose={() => setShiftDialog(null)}
+                    onSaved={saved => {
+                        updateShifts(list => [...list.filter(s => s.shift_id !== saved.shift_id), saved]);
+                        setShiftDialog(null);
+                    }}
+                    onDeleted={shiftId => {
+                        updateShifts(list => list.filter(s => s.shift_id !== shiftId));
+                        setShiftDialog(null);
+                    }}
+                />
+            )}
+
+            {showPublish && roster && (
+                <PublishDialog
+                    roster={roster}
+                    onClose={() => setShowPublish(false)}
+                    onPublished={updated => {
+                        // The publish response has the roster's new status but not its shifts
+                        setResult(r => ({ ...r, roster: { ...r.roster, ...updated } }));
+                        setShowPublish(false);
+                        setNotice('Roster published. Staff can now see it.');
+                    }}
+                />
             )}
         </Box>
     )

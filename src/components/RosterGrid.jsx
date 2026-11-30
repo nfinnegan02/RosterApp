@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import {
-    Table, TableHead, TableBody, TableRow, TableCell, TableContainer, Paper, Chip, Stack,
+    Table, TableHead, TableBody, TableRow, TableCell, TableContainer, Paper, Chip, Stack, IconButton,
 } from '@mui/material'
+import AddIcon from '@mui/icons-material/Add'
 import { DAY_SHORT, weekDays, dayOf, timeOf, toIso } from '../dates.js'
 
 const UNFILLED = 'unfilled';
@@ -10,13 +11,21 @@ const cellKey = (staffId, day) => `${staffId ?? UNFILLED}|${day}`;
 // Keeps the name column visible when the table scrolls sideways on a phone
 const stickyCol = { position: 'sticky', left: 0, bgcolor: 'background.paper', zIndex: 1, minWidth: 160 };
 
+// The "+" button is faint until the cell is hovered or the button has keyboard focus
+const addButtonSx = {
+    opacity: 0.35,
+    '&:focus-visible': { opacity: 1 },
+    'td:hover &': { opacity: 1 },
+};
+
 /**
- * Read-only week grid: one row per staff member (plus "Unfilled"), one column per day.
+ * Week grid: one row per staff member (plus "Unfilled"), one column per day.
  * Only displays what it's given, so it can be reused for the published rota.
  * shifts: [{ shift_id, role, staff_id, start_at, end_at }]  (start_at/end_at 'YYYY-MM-DDTHH:MM')
+ * Pass onAddShift(staffId, day) and onShiftClick(shift) to make it editable.
  * Overnight shifts show on the day they start.
  */
-function RosterGrid({ weekStart, shifts, staff, roleOptions }) {
+function RosterGrid({ weekStart, shifts, staff, roleOptions, onAddShift, onShiftClick }) {
     const days = weekDays(weekStart);
     const [today] = useState(() => toIso(new Date()));   // read the clock once, not on every render
     const roleLabel = role => roleOptions.find(o => o.value === role)?.label ?? role;
@@ -63,16 +72,28 @@ function RosterGrid({ weekStart, shifts, staff, roleOptions }) {
                     {rows.map(row => (
                         <TableRow key={row.staff_id ?? UNFILLED}>
                             <TableCell component="th" scope="row" sx={stickyCol}>{row.name}</TableCell>
-                            {days.map(day => (
+                            {days.map((day, i) => (
                                 <TableCell key={day} sx={{ verticalAlign: 'top' }}>
                                     <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
-                                        {(byCell.get(cellKey(row.staff_id, day)) ?? []).map(shift => (
-                                            <Chip key={shift.shift_id} size="small"
-                                                  color={row.staff_id === null ? 'warning' : 'primary'}
-                                                  variant={row.staff_id === null ? 'outlined' : 'filled'}
-                                                  title={shift.notes ?? undefined}
-                                                  label={`${roleLabel(shift.role)} ${timeOf(shift.start_at)}–${timeOf(shift.end_at)}`} />
-                                        ))}
+                                        {(byCell.get(cellKey(row.staff_id, day)) ?? []).map(shift => {
+                                            const label = `${roleLabel(shift.role)} ${timeOf(shift.start_at)}–${timeOf(shift.end_at)}`;
+                                            return (
+                                                <Chip key={shift.shift_id} size="small"
+                                                      color={row.staff_id === null ? 'warning' : 'primary'}
+                                                      variant={row.staff_id === null ? 'outlined' : 'filled'}
+                                                      title={shift.notes ?? undefined}
+                                                      label={label}
+                                                      onClick={onShiftClick ? () => onShiftClick(shift) : undefined}
+                                                      aria-label={onShiftClick ? `Edit ${label}, ${row.name}` : undefined} />
+                                            );
+                                        })}
+                                        {onAddShift && (
+                                            <IconButton size="small" sx={addButtonSx}
+                                                        aria-label={`Add shift for ${row.name} on ${DAY_SHORT[i]} ${Number(day.slice(8))}`}
+                                                        onClick={() => onAddShift(row.staff_id, day)}>
+                                                <AddIcon fontSize="small" />
+                                            </IconButton>
+                                        )}
                                     </Stack>
                                 </TableCell>
                             ))}
