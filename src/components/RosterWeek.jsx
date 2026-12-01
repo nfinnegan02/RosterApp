@@ -71,7 +71,8 @@ function RosterWeek({ staff, roleOptions, staffError }) {
     const [result, setResult] = useState(null);
     const [notice, setNotice] = useState('');
 
-    // Which dialog is open: { shift } to edit, { staffId, day } to add, or null
+    // Which dialog is open: { shift } to edit, { staffId, day } to add,
+    // { staffId, day, request } to accept a shift request, or null
     const [shiftDialog, setShiftDialog] = useState(null);
     const [dialogKey, setDialogKey] = useState(0);
     const [showPublish, setShowPublish] = useState(false);
