@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-    Dialog, DialogContent, DialogActions, TextField, MenuItem, Button, Alert, Grid, InputAdornment, Typography,
+    Dialog, DialogContent, DialogActions, TextField, MenuItem, Button, Alert, Grid, Typography,
 } from '@mui/material'
 import { apiJson } from '../api.js'
 import DialogHeader from './DialogHeader.jsx'
@@ -9,15 +9,14 @@ import RolePicker from './RolePicker.jsx'
 const EMPTY_FORM = { first_name: '', last_name: '', email: '', access_level: 'staff', roles: [], primary_role: null };
 
 /**
- * Lets a manager create a staff account. The server generates a temporary
- * password, which is shown once so the manager can pass it on.
+ * Lets a manager create a staff account. The server creates their Cognito user,
+ * and Cognito emails them a temporary password.
  */
 function AddStaffModal({ show, onClose, onCreated, roleOptions }) {
     const [form, setForm] = useState(EMPTY_FORM);
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
-    const [created, setCreated] = useState(null); // { staff, temporaryPassword }
-    const [copied, setCopied] = useState(false);
+    const [created, setCreated] = useState(null); // { staff, invited }
 
     function update(field) {
         return e => setForm({ ...form, [field]: e.target.value });
@@ -27,7 +26,6 @@ function AddStaffModal({ show, onClose, onCreated, roleOptions }) {
         setForm(EMPTY_FORM);
         setError('');
         setCreated(null);
-        setCopied(false);
         onClose();
     }
 
@@ -51,11 +49,6 @@ function AddStaffModal({ show, onClose, onCreated, roleOptions }) {
         }
     }
 
-    async function copyPassword() {
-        await navigator.clipboard.writeText(created.temporaryPassword);
-        setCopied(true);
-    }
-
     // Can't be dismissed while submitting
     const close = submitting ? undefined : handleClose;
 
@@ -69,30 +62,18 @@ function AddStaffModal({ show, onClose, onCreated, roleOptions }) {
                 <>
                     <DialogHeader onClose={handleClose}>Staff member added</DialogHeader>
                     <DialogContent>
-                        <Typography sx={{ mb: 2 }}>
-                            <strong>{created.staff.first_name} {created.staff.last_name}</strong> can now sign in
-                            as <strong>{created.staff.email}</strong> with this temporary password:
-                        </Typography>
-                        <TextField
-                            fullWidth
-                            value={created.temporaryPassword}
-                            slotProps={{
-                                htmlInput: { readOnly: true, 'aria-label': 'Temporary password' },
-                                input: {
-                                    sx: { fontFamily: 'monospace' },
-                                    endAdornment: (
-                                        <InputAdornment position="end">
-                                            <Button size="small" onClick={copyPassword}>
-                                                {copied ? 'Copied' : 'Copy'}
-                                            </Button>
-                                        </InputAdornment>
-                                    ),
-                                },
-                            }}
-                        />
-                        <Alert severity="warning" sx={{ mt: 2 }}>
-                            This password is only shown once. They will be asked to change it when they first sign in.
-                        </Alert>
+                        {created.invited ? (
+                            <Typography>
+                                <strong>{created.staff.first_name} {created.staff.last_name}</strong> has been sent an
+                                email at <strong>{created.staff.email}</strong> with a temporary password. They'll choose
+                                their own password the first time they sign in.
+                            </Typography>
+                        ) : (
+                            <Alert severity="info">
+                                {created.staff.email} already had a sign-in account, so no email was sent.
+                                They can sign in with their existing password, or use "Forgot your password?".
+                            </Alert>
+                        )}
                     </DialogContent>
                     <DialogActions sx={{ px: 3, pb: 2 }}>
                         <Button variant="contained" onClick={handleClose}>Done</Button>

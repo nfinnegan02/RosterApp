@@ -1,3 +1,5 @@
+import { fetchAuthSession } from 'aws-amplify/auth'
+
 /** Reads { error } from an API response, falling back to a generic message. */
 export async function errorMessage(response, fallback) {
     try {
@@ -9,15 +11,29 @@ export async function errorMessage(response, fallback) {
 }
 
 /**
- * fetch() for our JSON API: sends `body` as JSON, returns the parsed response,
- * and throws an Error with the server's message if the request failed.
+ * fetch() for our API, signed in as the current Cognito user.
+ * Amplify keeps the tokens and refreshes them when they expire; the API checks
+ * the ID token sent in the Authorization header.
  */
-export async function apiJson(url, { method = 'GET', body } = {}) {
-    const response = await fetch(url, {
+export async function apiFetch(url, { method = 'GET', body } = {}) {
+    const { tokens } = await fetchAuthSession();
+    const headers = {};
+    if (tokens?.idToken) headers.Authorization = `Bearer ${tokens.idToken}`;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+    return fetch(url, {
         method,
-        headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+        headers,
         body: body === undefined ? undefined : JSON.stringify(body),
     });
+}
+
+/**
+ * apiFetch() for JSON: returns the parsed response, and throws an Error
+ * with the server's message if the request failed.
+ */
+export async function apiJson(url, options) {
+    const response = await apiFetch(url, options);
     if (!response.ok) {
         throw new Error(await errorMessage(response, 'Something went wrong, please try again'));
     }

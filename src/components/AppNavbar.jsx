@@ -5,6 +5,7 @@ import {
 } from '@mui/material'
 import MenuIcon from '@mui/icons-material/Menu'
 import { useAuth } from '../auth/AuthContext.jsx'
+import ChangePasswordDialog from './ChangePasswordDialog.jsx'
 
 // NavLink adds the "active" class to the link for the current page
 const navLinkSx = {
@@ -15,6 +16,7 @@ function AppNavbar() {
   const { user, logout } = useAuth();
   const isManager = user.access_level === 'manager';
   const [menuAnchor, setMenuAnchor] = useState(null);
+  const [changingPassword, setChangingPassword] = useState(false);
   const closeMenu = () => setMenuAnchor(null);
 
   const links = [
@@ -44,6 +46,7 @@ function AppNavbar() {
               {user.first_name} {user.last_name}
             </Typography>
             {isManager && <Chip size="small" label="Manager" />}
+            <Button color="inherit" size="small" onClick={() => setChangingPassword(true)}>Change password</Button>
             <Button variant="outlined" color="inherit" size="small" onClick={logout}>Sign out</Button>
           </Box>
 
@@ -66,8 +69,10 @@ function AppNavbar() {
               </MenuItem>
             ))}
             <Divider />
+            <MenuItem onClick={() => { closeMenu(); setChangingPassword(true); }}>Change password</MenuItem>
             <MenuItem onClick={() => { closeMenu(); logout(); }}>Sign out</MenuItem>
           </Menu>
+          {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
         </Toolbar>
       </Container>
     </AppBar>

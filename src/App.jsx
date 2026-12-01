@@ -1,16 +1,16 @@
 import { Routes, Route, Navigate } from 'react-router'
-import { Box, CircularProgress, Container } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, Container } from '@mui/material'
 import AppNavbar from './components/AppNavbar.jsx'
-import LoginModal from './components/LoginModal.jsx'
-import ChangePasswordModal from './components/ChangePasswordModal.jsx'
+import SignInPage from './components/SignInPage.jsx'
 import Home from './pages/Home.jsx'
 import RosterManagement from './pages/RosterManagement.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { useAuth } from './auth/AuthContext.jsx'
 
 function App() {
-  const { user, loading } = useAuth();
+  const { authStatus, user, error, loading, logout } = useAuth();
 
+  if (authStatus === 'unauthenticated') return <SignInPage />;
   if (loading) {
     return (
       <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
@@ -18,9 +18,16 @@ function App() {
       </Box>
     );
   }
-  if (!user) return <LoginModal />;
-  // Pages don't mount (so fetch nothing) until a temporary password is replaced
-  if (user.must_change_password) return <ChangePasswordModal />;
+  // Signed in to Cognito, but no active staff record here (e.g. deactivated)
+  if (!user) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 8 }}>
+        <Alert severity="error" action={<Button color="inherit" onClick={logout}>Sign out</Button>}>
+          {error || 'Could not load your account.'}
+        </Alert>
+      </Container>
+    );
+  }
 
   const isManager = user.access_level === 'manager';
 

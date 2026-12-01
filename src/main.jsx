@@ -6,7 +6,10 @@ import CssBaseline from '@mui/material/CssBaseline'
 import '@fontsource/roboto/400.css'
 import '@fontsource/roboto/500.css'
 import '@fontsource/roboto/700.css'
-import {AuthProvider} from './auth/AuthContext.jsx'
+import { Authenticator } from '@aws-amplify/ui-react'
+import '@aws-amplify/ui-react/styles.css'
+import './auth/amplifyConfig.js'
+import { AuthProvider } from './auth/AuthContext.jsx'
 import App from './App.jsx'
 
 const theme = createTheme({
@@ -23,9 +26,11 @@ createRoot(document.getElementById('root')).render(
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <BrowserRouter>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <Authenticator.Provider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </Authenticator.Provider>
       </BrowserRouter>
     </ThemeProvider>
   </StrictMode>,

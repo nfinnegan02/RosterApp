@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import {
     Box, Button, Alert, CircularProgress, List, ListItem, Paper, Chip, Typography, Grid,
 } from '@mui/material'
-import { apiJson } from '../api.js'
+import { apiFetch, apiJson } from '../api.js'
 import { DAYS, formatDate, formatTimes } from '../availability.js'
 import AvailabilityModal from './AvailabilityModal.jsx'
 
@@ -94,7 +94,7 @@ function MyAvailability() {
         setError('');
         setRemovingId(entry.availability_id);
         try {
-            const response = await fetch(`/api/availability/${entry.availability_id}`, { method: 'DELETE' });
+            const response = await apiFetch(`/api/availability/${entry.availability_id}`, { method: 'DELETE' });
             if (!response.ok && response.status !== 404) throw new Error('Could not remove that entry');
             setEntries(list => list.filter(e => e.availability_id !== entry.availability_id));
         } catch (err) {

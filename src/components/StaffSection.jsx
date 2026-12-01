@@ -85,11 +85,6 @@ function StaffSection({ staff, setStaff, roleOptions, loading, loadError, onRetr
                                             {s.is_active
                                                 ? <Chip size="small" color="success" label="Active" />
                                                 : <Chip size="small" label="Inactive" />}
-                                            {s.is_active && s.must_change_password && (
-                                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                                                    Hasn't signed in yet
-                                                </Typography>
-                                            )}
                                         </TableCell>
                                         <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                                             <Button size="small" variant="outlined" sx={{ mr: 1 }}
