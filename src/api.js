@@ -1,5 +1,9 @@
 import { fetchAuthSession } from 'aws-amplify/auth'
 
+// Where the API lives, e.g. 'https://3-250-122-29.sslip.io' when the site is on Amplify.
+// Empty in local dev: '/api/...' then goes through Vite's proxy.
+const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
 /** Reads { error } from an API response, falling back to a generic message. */
 export async function errorMessage(response, fallback) {
     try {
@@ -21,7 +25,7 @@ export async function apiFetch(url, { method = 'GET', body } = {}) {
     if (tokens?.idToken) headers.Authorization = `Bearer ${tokens.idToken}`;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
 
-    return fetch(url, {
+    return fetch(`${API_URL}${url}`, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
