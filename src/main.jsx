@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
+import { HashRouter } from 'react-router'
 import { ThemeProvider, createTheme } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import '@fontsource/roboto/400.css'
@@ -25,13 +25,14 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <BrowserRouter>
+      {/* Hash URLs (/#/roster) so refreshing any page works on Amplify without server rewrite rules */}
+      <HashRouter>
         <Authenticator.Provider>
           <AuthProvider>
             <App />
           </AuthProvider>
         </Authenticator.Provider>
-      </BrowserRouter>
+      </HashRouter>
     </ThemeProvider>
   </StrictMode>,
 )

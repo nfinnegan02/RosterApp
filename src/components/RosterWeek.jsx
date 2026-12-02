@@ -123,7 +123,7 @@ function RosterWeek({ staff, roleOptions, staffError }) {
     }
 
     /**
-     * Adds unfilled shifts for staffing needs nobody covers and removes ones staff now cover.
+     * Rebuilds the Unfilled row from the staffing needs: adds what nobody covers, removes the rest.
      * `prefix` goes before the result message (e.g. "Staffing needs saved.").
      */
     async function fillWeek(prefix = '') {
@@ -136,7 +136,7 @@ function RosterWeek({ staff, roleOptions, staffError }) {
             const count = n => `${n} unfilled ${n === 1 ? 'shift' : 'shifts'}`;
             const parts = [
                 added > 0 && `Added ${count(added)}`,
-                removed > 0 && `${added > 0 ? 'removed' : 'Removed'} ${count(removed)} that staff now cover`,
+                removed > 0 && `${added > 0 ? 'removed' : 'Removed'} ${count(removed)} that aren't needed any more`,
             ].filter(Boolean);
             const result = parts.length > 0
                 ? `${parts.join(' and ')}.`
