@@ -10,6 +10,7 @@ import DialogHeader from './DialogHeader.jsx'
 import WeekPicker from './WeekPicker.jsx'
 import RosterGrid from './RosterGrid.jsx'
 import ShiftDialog from './ShiftDialog.jsx'
+import StaffingDialog from './StaffingDialog.jsx'
 
 function StatusChip({ roster }) {
     if (roster.status === 'draft') return <Chip size="small" label="Draft" />;
@@ -76,6 +77,10 @@ function RosterWeek({ staff, roleOptions, staffError }) {
     const [shiftDialog, setShiftDialog] = useState(null);
     const [dialogKey, setDialogKey] = useState(0);
     const [showPublish, setShowPublish] = useState(false);
+    const [showStaffing, setShowStaffing] = useState(false);
+    const [filling, setFilling] = useState(false);
+    const [fillError, setFillError] = useState('');
+    const [thisWeek] = useState(() => mondayOf());   // read the clock once
 
     // Roster and everyone's availability: reload whenever the week changes
     useEffect(() => {
@@ -96,6 +101,7 @@ function RosterWeek({ staff, roleOptions, staffError }) {
 
     function changeWeek(week) {
         setNotice('');
+        setFillError('');
         setWeekStart(week);
     }
 
@@ -116,6 +122,28 @@ function RosterWeek({ staff, roleOptions, staffError }) {
         }));
     }
 
+    /**
+     * Adds unfilled shifts for whatever the staffing needs ask for that the week doesn't have yet.
+     * `prefix` goes before the result message (e.g. "Staffing needs saved.").
+     */
+    async function fillWeek(prefix = '') {
+        setNotice('');
+        setFillError('');
+        setFilling(true);
+        try {
+            const { added, shifts } = await apiJson(`/api/rosters/${roster.roster_id}/fill`, { method: 'POST' });
+            if (added > 0) updateShifts(() => shifts);
+            const result = added > 0
+                ? `Added ${added} unfilled ${added === 1 ? 'shift' : 'shifts'} from the staffing needs.`
+                : 'This week already has every shift the staffing needs ask for.';
+            setNotice(`${prefix} ${result}`.trim());
+        } catch (err) {
+            setFillError(err.message);
+        } finally {
+            setFilling(false);
+        }
+    }
+
     return (
         <Box component="section" aria-labelledby="roster-heading" sx={{ mt: 4 }}>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 2 }}>
@@ -125,6 +153,10 @@ function RosterWeek({ staff, roleOptions, staffError }) {
                 </Box>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
                     <WeekPicker value={weekStart} onChange={changeWeek} />
+                    <Button variant="outlined" onClick={() => setShowStaffing(true)}>Staffing needs</Button>
+                    <Button variant="outlined" disabled={!roster} loading={filling} onClick={() => fillWeek()}>
+                        Fill from staffing needs
+                    </Button>
                     <Button variant="contained" disabled={!canPublish} onClick={() => setShowPublish(true)}>
                         Publish
                     </Button>
@@ -132,6 +164,7 @@ function RosterWeek({ staff, roleOptions, staffError }) {
             </Box>
 
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+            {fillError && <Alert severity="error" onClose={() => setFillError('')} sx={{ mb: 2 }}>{fillError}</Alert>}
             {notice && <Alert severity="success" onClose={() => setNotice('')} sx={{ mb: 2 }}>{notice}</Alert>}
 
             {loading ? (
@@ -168,6 +201,19 @@ function RosterWeek({ staff, roleOptions, staffError }) {
                     onDeleted={shiftId => {
                         updateShifts(list => list.filter(s => s.shift_id !== shiftId));
                         setShiftDialog(null);
+                    }}
+                />
+            )}
+
+            {showStaffing && (
+                <StaffingDialog
+                    roleOptions={roleOptions}
+                    onClose={() => setShowStaffing(false)}
+                    onSaved={() => {
+                        setShowStaffing(false);
+                        // Apply the new needs to the week on screen, unless it's in the past
+                        if (roster && weekStart >= thisWeek) fillWeek('Staffing needs saved.');
+                        else setNotice('Staffing needs saved. They apply to new weeks from now on.');
                     }}
                 />
             )}
