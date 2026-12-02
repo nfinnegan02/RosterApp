@@ -101,10 +101,10 @@ function ShiftDialog({
 
         setSaving(true);
         try {
-            const saved = editing
+            const result = editing
                 ? await apiJson(`/api/shifts/${shift.shift_id}`, { method: 'PUT', body })
                 : await apiJson(`/api/rosters/${roster.roster_id}/shifts`, { method: 'POST', body });
-            onSaved(saved);
+            onSaved(result.shifts);
         } catch (err) {
             setError(err.message);
             setSaving(false);
@@ -119,8 +119,8 @@ function ShiftDialog({
         setError('');
         setSaving(true);
         try {
-            await apiJson(`/api/shifts/${shift.shift_id}`, { method: 'DELETE' });
-            onDeleted(shift.shift_id);
+            const result = await apiJson(`/api/shifts/${shift.shift_id}`, { method: 'DELETE' });
+            onDeleted(result.shifts);
         } catch (err) {
             setError(err.message);
             setSaving(false);

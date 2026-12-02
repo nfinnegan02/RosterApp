@@ -200,12 +200,13 @@ function RosterWeek({ staff, roleOptions, staffError }) {
                     roleOptions={roleOptions}
                     availability={availability}
                     onClose={() => setShiftDialog(null)}
-                    onSaved={saved => {
-                        updateShifts(list => [...list.filter(s => s.shift_id !== saved.shift_id), saved]);
+                    // Both give back the whole week: the Unfilled row may have changed too
+                    onSaved={shifts => {
+                        updateShifts(() => shifts);
                         setShiftDialog(null);
                     }}
-                    onDeleted={shiftId => {
-                        updateShifts(list => list.filter(s => s.shift_id !== shiftId));
+                    onDeleted={shifts => {
+                        updateShifts(() => shifts);
                         setShiftDialog(null);
                     }}
                 />
