@@ -123,7 +123,7 @@ function RosterWeek({ staff, roleOptions, staffError }) {
     }
 
     /**
-     * Adds unfilled shifts for whatever the staffing needs ask for that the week doesn't have yet.
+     * Adds unfilled shifts for staffing needs nobody covers and removes ones staff now cover.
      * `prefix` goes before the result message (e.g. "Staffing needs saved.").
      */
     async function fillWeek(prefix = '') {
@@ -131,11 +131,16 @@ function RosterWeek({ staff, roleOptions, staffError }) {
         setFillError('');
         setFilling(true);
         try {
-            const { added, shifts } = await apiJson(`/api/rosters/${roster.roster_id}/fill`, { method: 'POST' });
-            if (added > 0) updateShifts(() => shifts);
-            const result = added > 0
-                ? `Added ${added} unfilled ${added === 1 ? 'shift' : 'shifts'} from the staffing needs.`
-                : 'This week already has every shift the staffing needs ask for.';
+            const { added, removed, shifts } = await apiJson(`/api/rosters/${roster.roster_id}/fill`, { method: 'POST' });
+            if (added > 0 || removed > 0) updateShifts(() => shifts);
+            const count = n => `${n} unfilled ${n === 1 ? 'shift' : 'shifts'}`;
+            const parts = [
+                added > 0 && `Added ${count(added)}`,
+                removed > 0 && `${added > 0 ? 'removed' : 'Removed'} ${count(removed)} that staff now cover`,
+            ].filter(Boolean);
+            const result = parts.length > 0
+                ? `${parts.join(' and ')}.`
+                : 'The unfilled shifts already match the staffing needs.';
             setNotice(`${prefix} ${result}`.trim());
         } catch (err) {
             setFillError(err.message);
@@ -175,6 +180,7 @@ function RosterWeek({ staff, roleOptions, staffError }) {
                     shifts={roster.shifts}
                     staff={staff}
                     roleOptions={roleOptions}
+                    showHours
                     availability={availability}
                     onAddShift={(staffId, day) => openShiftDialog({ staffId, day })}
                     onRequestClick={(staffId, day, request) => openShiftDialog({ staffId, day, request })}

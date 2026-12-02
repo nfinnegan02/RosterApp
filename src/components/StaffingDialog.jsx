@@ -74,7 +74,8 @@ function StaffingDialog({ roleOptions, onClose, onSaved }) {
             <DialogContent dividers>
                 <Typography color="text.secondary" sx={{ mb: 2 }}>
                     How many people of each role you need on each day. New roster weeks start with these
-                    as unfilled shifts, and "Fill from staffing needs" tops up a week that's already started.
+                    as unfilled shifts. "Fill from staffing needs" brings a week up to date: anyone working
+                    that role for the whole time counts, so it removes unfilled shifts staff already cover.
                 </Typography>
                 {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 

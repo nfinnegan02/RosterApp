@@ -9,6 +9,24 @@ import { unavailableOn, availableOn, clashesWithShift, formatTimes } from '../av
 const UNFILLED = 'unfilled';
 const cellKey = (staffId, day) => `${staffId ?? UNFILLED}|${day}`;
 
+// start_at/end_at are 'YYYY-MM-DDTHH:MM'; read both as UTC so clock changes don't skew the sum
+const hoursOf = shift => (Date.parse(`${shift.end_at}:00Z`) - Date.parse(`${shift.start_at}:00Z`)) / 3_600_000;
+const formatHours = hours => `${Math.round(hours * 10) / 10}h`;   // 7.5 -> '7.5h'
+
+/** "32h this week", or "32h of 40h" when the person has a weekly limit (red if over it). */
+function HoursTotal({ hours, limit, unfilled }) {
+    const over = limit !== null && hours > limit;
+    const text = unfilled
+        ? `${formatHours(hours)} to fill`
+        : limit !== null ? `${formatHours(hours)} of ${formatHours(limit)}` : `${formatHours(hours)} this week`;
+    return (
+        <Typography variant="caption" component="div" color={over ? 'error' : 'text.secondary'}
+                    sx={{ fontWeight: 400 }}>
+            {text}{over && ' (over limit)'}
+        </Typography>
+    );
+}
+
 // Keeps the name column visible when the table scrolls sideways on a phone
 const stickyCol = { position: 'sticky', left: 0, bgcolor: 'background.paper', zIndex: 1, minWidth: 160 };
 
@@ -28,11 +46,13 @@ const addButtonSx = {
  * availability: everyone's entries (with staff_id) to mark when people can't work. Optional.
  * onRequestClick(staffId, day, entry): when given, days people marked as available (shift requests)
  * show as dashed "ghost" shifts until a shift covers them; clicking one calls this.
+ * showHours: show each row's total rostered hours for the week under the name
+ * (against their weekly limit, if they have one).
  * Overnight shifts show on the day they start.
  */
 function RosterGrid({
     weekStart, shifts, staff, roleOptions, onAddShift, onShiftClick, showUnfilled = true, highlightStaffId = null,
-    availability = [], onRequestClick,
+    availability = [], onRequestClick, showHours = false,
 }) {
     const days = weekDays(weekStart);
     const [today] = useState(() => toIso(new Date()));   // read the clock once, not on every render
@@ -48,6 +68,16 @@ function RosterGrid({
         return map;
     }, [shifts]);
 
+    // Total hours per row ("unfilled" for shifts nobody has yet)
+    const hoursByRow = useMemo(() => {
+        const map = new Map();
+        for (const shift of shifts) {
+            const key = shift.staff_id ?? UNFILLED;
+            map.set(key, (map.get(key) ?? 0) + hoursOf(shift));
+        }
+        return map;
+    }, [shifts]);
+
     // Active staff, plus inactive staff who still have shifts this week
     const rostered = new Set(shifts.map(s => s.staff_id));
     const rows = [
@@ -57,6 +87,7 @@ function RosterGrid({
             .map(s => ({
                 staff_id: s.staff_id,
                 name: `${s.first_name} ${s.last_name}${s.staff_id === highlightStaffId ? ' (you)' : ''}`,
+                limit: s.max_weekly_hours ?? null,
             })),
     ];
 
@@ -86,6 +117,8 @@ function RosterGrid({
                             <TableCell component="th" scope="row"
                                        sx={{ ...stickyCol, fontWeight: row.staff_id === highlightStaffId ? 700 : undefined }}>
                                 {row.name}
+                                {showHours && <HoursTotal hours={hoursByRow.get(row.staff_id ?? UNFILLED) ?? 0}
+                                                          limit={row.limit} unfilled={row.staff_id === null} />}
                             </TableCell>
                             {days.map((day, i) => {
                                 const away = row.staff_id === null ? [] : unavailableOn(availability, row.staff_id, day, i);
