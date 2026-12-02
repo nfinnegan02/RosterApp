@@ -1,0 +1,29 @@
+name: Test frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+        env:
+          # Placeholders: this build only checks that the app compiles (Amplify does the real one)
+          VITE_COGNITO_USER_POOL_ID: eu-west-1_TestPool1
+          VITE_COGNITO_CLIENT_ID: test-client
+          VITE_API_URL: https://example.invalid

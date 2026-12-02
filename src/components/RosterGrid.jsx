@@ -5,24 +5,18 @@ import {
 import AddIcon from '@mui/icons-material/Add'
 import { DAY_SHORT, weekDays, dayOf, timeOf, toIso } from '../dates.js'
 import { unavailableOn, availableOn, clashesWithShift, formatTimes } from '../availability.js'
+import { hoursByStaff, hoursSummary } from '../rosterHours.js'
 
 const UNFILLED = 'unfilled';
 const cellKey = (staffId, day) => `${staffId ?? UNFILLED}|${day}`;
 
-// start_at/end_at are 'YYYY-MM-DDTHH:MM'; read both as UTC so clock changes don't skew the sum
-const hoursOf = shift => (Date.parse(`${shift.end_at}:00Z`) - Date.parse(`${shift.start_at}:00Z`)) / 3_600_000;
-const formatHours = hours => `${Math.round(hours * 10) / 10}h`;   // 7.5 -> '7.5h'
-
 /** "32h this week", or "32h of 40h" when the person has a weekly limit (red if over it). */
 function HoursTotal({ hours, limit, unfilled }) {
-    const over = limit !== null && hours > limit;
-    const text = unfilled
-        ? `${formatHours(hours)} to fill`
-        : limit !== null ? `${formatHours(hours)} of ${formatHours(limit)}` : `${formatHours(hours)} this week`;
+    const { text, over } = hoursSummary(hours, limit, unfilled);
     return (
         <Typography variant="caption" component="div" color={over ? 'error' : 'text.secondary'}
                     sx={{ fontWeight: 400 }}>
-            {text}{over && ' (over limit)'}
+            {text}
         </Typography>
     );
 }
@@ -68,15 +62,8 @@ function RosterGrid({
         return map;
     }, [shifts]);
 
-    // Total hours per row ("unfilled" for shifts nobody has yet)
-    const hoursByRow = useMemo(() => {
-        const map = new Map();
-        for (const shift of shifts) {
-            const key = shift.staff_id ?? UNFILLED;
-            map.set(key, (map.get(key) ?? 0) + hoursOf(shift));
-        }
-        return map;
-    }, [shifts]);
+    // Total hours per person (key null = unfilled)
+    const hoursByRow = useMemo(() => hoursByStaff(shifts), [shifts]);
 
     // Active staff, plus inactive staff who still have shifts this week
     const rostered = new Set(shifts.map(s => s.staff_id));
@@ -117,7 +104,7 @@ function RosterGrid({
                             <TableCell component="th" scope="row"
                                        sx={{ ...stickyCol, fontWeight: row.staff_id === highlightStaffId ? 700 : undefined }}>
                                 {row.name}
-                                {showHours && <HoursTotal hours={hoursByRow.get(row.staff_id ?? UNFILLED) ?? 0}
+                                {showHours && <HoursTotal hours={hoursByRow.get(row.staff_id) ?? 0}
                                                           limit={row.limit} unfilled={row.staff_id === null} />}
                             </TableCell>
                             {days.map((day, i) => {
